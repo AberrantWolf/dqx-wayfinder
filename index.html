@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DQX Wayfinder — shortest routes across Astoltia</title>
+  <meta name="description" content="Find the fastest way to travel anywhere in Dragon Quest X, based on the content packs you've cleared and the Zoom points you've registered." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <h1>DQX&nbsp;Wayfinder</h1>
+    <p class="tagline">The shortest road across Astoltia — tuned to <em>your</em> progress.</p>
+  </header>
+
+  <main class="layout">
+    <!-- Route planner -->
+    <section class="panel panel-route" aria-labelledby="route-h">
+      <h2 id="route-h" class="panel-title">Plan a route</h2>
+
+      <div class="field-row">
+        <label class="field">
+          <span class="field-label">From</span>
+          <div class="combo" data-combo="from">
+            <input type="text" class="combo-input" placeholder="Where are you now?" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="from-list" />
+            <ul class="combo-list" id="from-list" role="listbox"></ul>
+          </div>
+        </label>
+
+        <button class="swap-btn" id="swap" title="Swap from / to" aria-label="Swap from and to">⇅</button>
+
+        <label class="field">
+          <span class="field-label">To</span>
+          <div class="combo" data-combo="to">
+            <input type="text" class="combo-input" placeholder="Where do you want to go?" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="to-list" />
+            <ul class="combo-list" id="to-list" role="listbox"></ul>
+          </div>
+        </label>
+      </div>
+
+      <button class="go-btn" id="find">Find the way ▸</button>
+
+      <div class="results" id="results" aria-live="polite"></div>
+    </section>
+
+    <!-- Player progress / config -->
+    <aside class="panel panel-config" aria-labelledby="config-h">
+      <h2 id="config-h" class="panel-title">Your journey so far</h2>
+
+      <details class="config-block" open>
+        <summary class="config-h3">
+          <span class="section-name">Story progress</span>
+          <span class="section-badge" id="version-badge"></span>
+        </summary>
+        <div class="config-body">
+          <p class="hint">Pick the version you’re <em>currently playing</em> — earlier versions count as cleared, and the current one’s areas are included.</p>
+          <div class="vtrack" id="versions"></div>
+        </div>
+      </details>
+
+      <details class="config-block" open>
+        <summary class="config-h3">
+          <span class="section-name">Travel abilities</span>
+        </summary>
+        <div class="config-body">
+          <div class="checks" id="abilities"></div>
+        </div>
+      </details>
+
+      <details class="config-block">
+        <summary class="config-h3">
+          <span class="section-name">Railway emblems</span>
+        </summary>
+        <div class="config-body">
+          <p class="hint">Key emblems unlock the great-nation railway stations while you’re in 1.x. <span id="emblems-note"></span></p>
+          <div class="checks" id="emblems"></div>
+        </div>
+      </details>
+
+      <div class="config-block">
+        <h3 class="config-h3">
+          <span class="section-name">Registered Zoom points</span>
+        </h3>
+        <div class="config-body">
+          <p class="hint">The places you can warp to with Zoom / a Luula Stone.</p>
+          <div class="combo combo-add" data-combo="zoom">
+            <input type="text" class="combo-input" placeholder="Add a Zoom point…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="zoom-list" />
+            <ul class="combo-list" id="zoom-list" role="listbox"></ul>
+          </div>
+          <ul class="chips" id="zoom-chips"></ul>
+        </div>
+      </div>
+
+      <button class="reset-btn" id="reset">Reset everything</button>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Fan-made tool for <strong>Dragon Quest X Online</strong>. Not affiliated with Square Enix.
+      Place data from community wikis. <span id="data-note"></span>
+    </p>
+  </footer>
+
+  <script src="data/world.js"></script>
+  <script src="js/graph.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
