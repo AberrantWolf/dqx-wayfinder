@@ -49,14 +49,38 @@
     return new Set();
   }
 
+  // A comparable rank for "story progress": major order * 100 + minor. Lets us
+  // compare a player's progress against a node's requirement in one number.
+  function parseMinor(storyReq) {
+    if (storyReq == null) return 0;
+    const s = String(storyReq);
+    const dot = s.indexOf('.');
+    return dot >= 0 ? (parseInt(s.slice(dot + 1), 10) || 0) : (parseInt(s, 10) || 0);
+  }
+  function nodeRequiredRank(node, world) {
+    const v = world.versions.find((x) => x.id === node.version);
+    const major = v ? v.order : 0;
+    return major * 100 + parseMinor(node.storyReq);
+  }
+
   /**
-   * Decide whether a node is reachable given the player's cleared content packs.
+   * Decide whether a node is reachable given the player's cleared content packs
+   * and how far they've progressed the *current* pack's story.
    * A node with no version tag is always available (e.g. the base hub).
+   *
+   * @param versions    Set of enabled major version ids (cumulative).
+   * @param world       the world data (to map version id -> order).
+   * @param playerRank  major*100+minor of the player's furthest progress.
    */
-  function nodeAvailable(node, versions) {
+  function nodeAvailable(node, versions, world, playerRank) {
     if (!node) return false;
     if (!node.version) return true;
-    return versions.has(node.version);
+    if (!versions.has(node.version)) return false;        // major pack gate
+    if (node.storyReq != null && playerRank != null &&
+        playerRank < nodeRequiredRank(node, world)) {
+      return false;                                        // intra-version story gate
+    }
+    return true;
   }
 
   /**
@@ -75,11 +99,19 @@
     const zoomPoints = asSet(config.zoomPoints);
     const abilities = asSet(config.abilities);
     const emblems = asSet(config.emblems);
+    // How far the player has progressed (major*100+minor). Falls back to the
+    // top of the highest enabled major when not supplied, so callers that don't
+    // track minor progress keep the old major-only behaviour.
+    const playerRank = (config.versionRank != null)
+      ? config.versionRank
+      : Math.max(0, ...world.versions
+          .filter((v) => versions.has(v.id))
+          .map((v) => v.order * 100 + 99));
 
     // Available nodes only.
     const nodes = new Map();
     for (const node of world.nodes) {
-      if (nodeAvailable(node, versions)) nodes.set(node.id, node);
+      if (nodeAvailable(node, versions, world, playerRank)) nodes.set(node.id, node);
     }
 
     // A railway station gated behind a key emblem the player lacks can't be

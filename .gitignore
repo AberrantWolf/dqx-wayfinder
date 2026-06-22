@@ -1,0 +1,6 @@
+# dev-tool HTTP cache (scraped wiki pages + glossary.csv)
+tools/.cache/
+
+# python
+__pycache__/
+*.pyc

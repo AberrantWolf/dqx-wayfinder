@@ -15,6 +15,10 @@
  * node:  { id, name_en, name_jp, type, continent, version, ...flags }
  *   type:     'town' | 'field' | 'dungeon' | 'hub' | 'port' | 'station' | 'region'
  *   version:  content-pack id required to reach it (null = base/always)
+ *   storyReq: optional 'N.M' minor-version story step required *within* that
+ *             pack (e.g. '2.3' — you have Ver.2 but must have progressed its
+ *             story to 2.3). Major part must match `version`. Sourced from the
+ *             wiki body ("バージョンN.Mのストーリーで…"); see tools/.
  *   flags:    zoomable      can register a personal Zoomstone here (auto: true
  *                           for everything except dungeons)
  *             megaZoom      on the Mega Zoomstone destination menu
@@ -40,15 +44,18 @@
 (function (global) {
   'use strict';
 
+  // `minors` lists the sub-version (.x) story steps that exist within a major
+  // pack, oldest first. They drive the horizontal "minor timeline" under the
+  // current major in the UI, and gate nodes that carry a `storyReq` (see mk()).
   const versions = [
-    { id: 'v1', order: 1, short: '1.x', name_en: 'Awakening of the Five Tribes (1.x)', name_jp: '目覚めし五つの種族' },
-    { id: 'v2', order: 2, short: '2.x', name_en: 'The Sleeping Hero and the Guiding Ally (2.x)', name_jp: '眠れる勇者と導きの盟友' },
-    { id: 'v3', order: 3, short: '3.x', name_en: 'Lore of the Ancient Dragon (3.x)', name_jp: 'いにしえの竜の伝承' },
-    { id: 'v4', order: 4, short: '4.x', name_en: '5000-Year Journey to a Faraway Hometown (4.x)', name_jp: '5000年の旅路 遥かなる故郷へ' },
-    { id: 'v5', order: 5, short: '5.x', name_en: 'The Thorny Maiden and the God of Destruction (5.x)', name_jp: 'いばらの巫女と滅びの神' },
-    { id: 'v6', order: 6, short: '6.x', name_en: 'Heroes of the Heavens (6.x)', name_jp: '天星の英雄たち' },
-    { id: 'v7', order: 7, short: '7.x', name_en: 'The Door to the Future and the Slumbering Girl (7.x)', name_jp: '未来への扉とまどろみの少女' },
-    { id: 'v8', order: 8, short: '8.x', name_en: 'The Lost Children of Time & Space (8.x)', name_jp: '時空の迷い子たち' },
+    { id: 'v1', order: 1, short: '1.x', name_en: 'Awakening of the Five Tribes (1.x)', name_jp: '目覚めし五つの種族', minors: [0, 1, 2, 3, 4, 5] },
+    { id: 'v2', order: 2, short: '2.x', name_en: 'The Sleeping Hero and the Guiding Ally (2.x)', name_jp: '眠れる勇者と導きの盟友', minors: [0, 1, 2, 3, 4] },
+    { id: 'v3', order: 3, short: '3.x', name_en: 'Lore of the Ancient Dragon (3.x)', name_jp: 'いにしえの竜の伝承', minors: [0, 1, 2, 3, 4, 5] },
+    { id: 'v4', order: 4, short: '4.x', name_en: '5000-Year Journey to a Faraway Hometown (4.x)', name_jp: '5000年の旅路 遥かなる故郷へ', minors: [0, 1, 2, 3, 4, 5] },
+    { id: 'v5', order: 5, short: '5.x', name_en: 'The Thorny Maiden and the God of Destruction (5.x)', name_jp: 'いばらの巫女と滅びの神', minors: [0, 1, 2, 3, 4, 5] },
+    { id: 'v6', order: 6, short: '6.x', name_en: 'Heroes of the Heavens (6.x)', name_jp: '天星の英雄たち', minors: [0, 1, 2, 3, 4, 5] },
+    { id: 'v7', order: 7, short: '7.x', name_en: 'The Door to the Future and the Slumbering Girl (7.x)', name_jp: '未来への扉とまどろみの少女', minors: [0, 1, 2, 3, 4, 5] },
+    { id: 'v8', order: 8, short: '8.x', name_en: 'The Lost Children of Time & Space (8.x)', name_jp: '時空の迷い子たち', minors: [0] },
   ];
 
   const continents = [
@@ -105,7 +112,7 @@
     mk('badley-rocky', 'Budley Rock Zone', 'バドリー岩石地帯', 'field', 'ogreed', 'v1'),
     mk('lagi-snowfield', 'Ragi Snowfield', 'ラギ雪原', 'field', 'ogreed', 'v1'),
     mk('gelt-strait', 'Gert Strait', 'ゲルト海峡', 'field', 'ogreed', 'v1'),
-    mk('goz-ravine', 'Goz Valley', 'ゴズ渓谷', 'field', 'ogreed', 'v1'),
+    mk('goz-ravine', 'Goz Valley', 'ゴズ渓谷', 'field', 'ogreed', 'v3'),
     mk('ronda-ice-cave', 'Rhonda Ice Cave', 'ロンダの氷穴', 'dungeon', 'ogreed', 'v1'),
     mk('nagua-cave', 'Nagua Caves', 'ナグアの洞くつ', 'dungeon', 'ogreed', 'v1'),
     mk('daz-rock-cave', 'Daz Grotto', 'ダズの岩穴', 'dungeon', 'ogreed', 'v1'),
@@ -136,7 +143,7 @@
     mk('cursed-land', 'Cursed Land', '呪われた大地', 'field', 'eltona', 'v1'),
     mk('morinara-forest', 'Molinara Forest', 'モリナラ大森林', 'field', 'eltona', 'v1'),
     mk('sui-tower', 'Sui Tower', 'スイの塔', 'dungeon', 'eltona', 'v1'),
-    mk('sui-shrine', 'Sui Shrine', 'スイのやしろ', 'dungeon', 'eltona', 'v1'),
+    mk('sui-shrine', 'Sui Shrine', 'スイのやしろ', 'dungeon', 'eltona', 'v3'),
     mk('abandoned-castle', 'Abandoned Castle', '捨てられた城', 'dungeon', 'eltona', 'v1'),
     mk('morinara-underground', 'Molinara Underground', 'モリナラ地下洞', 'dungeon', 'eltona', 'v1'),
     mk('mysterious-labyrinth', 'Underground Maze', '謎の地下迷宮', 'dungeon', 'eltona', 'v1'),
@@ -170,7 +177,7 @@
     mk('gurug-underpass', 'Gulug Underpass', 'グルグ地下道', 'dungeon', 'dwachakka', 'v1'),
     mk('sandstone-cave', 'Sandstone Cave', '砂岩の洞くつ', 'dungeon', 'dwachakka', 'v1'),
     mk('farthest-ruins', 'Deepest Depths', '最果ての地下遺跡', 'dungeon', 'dwachakka', 'v1'),
-    mk('dalaria-ruins', 'Daleria Sandstone Ruins', 'ダラリア砂岩遺跡', 'dungeon', 'dwachakka', 'v1'),
+    mk('dalaria-ruins', 'Daleria Sandstone Ruins', 'ダラリア砂岩遺跡', 'dungeon', 'dwachakka', 'v3'),
 
     // ===== Pukland (Ver.1) =====
     mk('pukuretto-village', 'Pukulet Village', 'プクレットの村', 'town', 'pukland', 'v1'),
@@ -222,7 +229,7 @@
     mk('verinard-west', 'Verinard West', 'ヴェリナード領西', 'field', 'wena', 'v1'),
     mk('verth-forest', 'Verse Mountain Forest', 'ヴァース大山林', 'field', 'wena', 'v1'),
     mk('buner-rainforest', 'Booner Rainforest', 'ブーナー熱帯雨林', 'field', 'wena', 'v1'),
-    mk('quedo-hills', 'Kuedo Hill', 'クエド丘陵', 'field', 'wena', 'v1'),
+    mk('quedo-hills', 'Kuedo Hill', 'クエド丘陵', 'field', 'wena', 'v6'),
     mk('keracona-forest', 'Keracona Primeval', 'ケラコーナ原生林', 'field', 'wena', 'v1'),
     mk('beach-cave', 'Beach Cave', '浜辺の洞くつ', 'dungeon', 'wena', 'v1'),
     mk('underground-lake-cave', 'Underground Lake Cave', '地底湖の洞くつ', 'dungeon', 'wena', 'v1'),
@@ -232,7 +239,7 @@
     mk('poetry-ruins', 'Poetry Ruins', '詩歌の遺跡', 'dungeon', 'wena', 'v1'),
     mk('jureria-mine', 'Juleria Underground Mine', 'ジュレリア地下廃坑', 'dungeon', 'wena', 'v1'),
     mk('sea-melting-cave', 'Sea Melting Cave', '海のとける洞くつ', 'dungeon', 'wena', 'v1'),
-    mk('jureida-tower-ruins', 'Juleida Tower Remains', 'ジュレイダ連塔遺跡', 'dungeon', 'wena', 'v1'),
+    mk('jureida-tower-ruins', 'Juleida Tower Remains', 'ジュレイダ連塔遺跡', 'dungeon', 'wena', 'v3'),
 
     // ===== Central hubs (Ver.1 — reachable by railway, not gated by Rendacia story) =====
     mk('port-rendor', 'Port Lendor', '港町レンドア', 'port', 'central', 'v1', Object.assign({ bashikko: true }, HUB)),
@@ -247,7 +254,7 @@
     mk('cocorata-beach', 'Cocolata Beach', 'ココラタの浜辺', 'town', 'rendacia', 'v2'),
     mk('three-gate-checkpoint', 'Three Way Gate', '三門の関所', 'town', 'rendacia', 'v2'),
     mk('dharma-temple', 'Alltrades Abbey', 'ダーマ神殿', 'town', 'rendacia', 'v2'),
-    mk('narubia', 'Nalbia', 'ナルビアの町', 'town', 'rendacia', 'v2'),
+    mk('narubia', 'Nalbia', 'ナルビアの町', 'town', 'rendacia', 'v2', { storyReq: '2.3' }),
     mk('new-etene-village', 'New Ethene Village', '新エテーネの村', 'town', 'rendacia', 'v2', HUBNS),
     mk('coniuear-plain', 'Coniware Plain', 'コニウェア平原', 'field', 'rendacia', 'v2'),
     mk('granzdoora-domain', 'Gran Zedora Territory', 'グランゼドーラ領', 'field', 'rendacia', 'v2'),
@@ -276,7 +283,7 @@
     mkx('free-people-settlement', 'Freedom Village', '自由人の集落', 'town', 'etene-past', 'v4'),
     mkx('etene-territory', 'Ethene Kingdom Area', 'エテーネ王国領', 'field', 'etene-past', 'v4'),
     mkx('bantoliyu', 'Bantryu Region', 'バントリユ地方', 'field', 'etene-past', 'v4'),
-    mkx('tiplorone', 'Tiplone Highlands', 'ティプローネ高地', 'field', 'etene-past', 'v4'),
+    mkx('tiplorone', 'Tiplone Highlands', 'ティプローネ高地', 'field', 'etene-past', 'v4', { storyReq: '4.5' }),
     mkx('ruined-domineus', 'Abandoned Domineus Mansion', '廃墟のドミネウス邸', 'dungeon', 'etene-past', 'v4'),
     mkx('ill-labyrinth', 'Il Maze', 'イル・ラビリンス', 'dungeon', 'etene-past', 'v4'),
 
@@ -286,7 +293,7 @@
     mkx('zekrais', 'Zechres', 'ゼクレス魔導国', 'town', 'makai', 'v5'),
     mkx('baldista', 'Fortress Valdista', 'バルディスタ要塞', 'town', 'makai', 'v5'),
     mkx('pharazard', 'Farazard', '砂の都ファラザード', 'town', 'makai', 'v5'),
-    mkx('topol-village', 'Topol Village', 'トポルの村', 'town', 'makai', 'v5'),
+    mkx('topol-village', 'Topol Village', 'トポルの村', 'town', 'makai', 'v5', { storyReq: '5.2' }),
     mkx('great-demon-castle', "Demon Lord's Castle", '大魔王城', 'town', 'makai', 'v5'),
     mkx('gelhena-field', 'Gerhena Field', 'ゲルヘナ幻野', 'field', 'makai', 'v5'),
     mkx('jarimbaha-desert', 'Jyarimbaha Desert', 'ジャリムバハ砂漠', 'field', 'makai', 'v5'),

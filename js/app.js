@@ -85,8 +85,11 @@
   // ---- state ----------------------------------------------------------------
   const defaultState = () => ({
     // Story progress is sequential — `version` is the furthest pack you've
-    // cleared; everything with an equal-or-lower order is unlocked.
+    // cleared; everything with an equal-or-lower order is unlocked. `minor` is
+    // how far you've progressed the *current* pack's story (the .x step), which
+    // gates zones tagged with a storyReq inside that pack.
     version: 'v1',
+    minor: 0,
     abilities: ['zoom', 'dolboard', 'railway', 'bashikko', 'content_guide'],
     emblems: ['red', 'silver', 'sakura', 'gold', 'purple'],
     zoomPoints: [],
@@ -147,11 +150,37 @@
     return new Set(WORLD.versions.filter((v) => v.order <= o).map((v) => v.id));
   };
 
-  /** Nodes the player can actually reach with their cleared content packs. */
+  // ---- minor-version (story-step) progress ----------------------------------
+  const minorList = (id) => {
+    const v = versionMeta(id || state.version);
+    return v && v.minors && v.minors.length ? v.minors : [0];
+  };
+  // Clamp the stored minor to the current version's available steps.
+  const currentMinor = () => {
+    const list = minorList();
+    const m = state.minor || 0;
+    return list.indexOf(m) >= 0 ? m : list[list.length - 1];
+  };
+  // major*100+minor, comparable against a node's requirement.
+  const playerRank = () => selectedVersionOrder() * 100 + currentMinor();
+  const nodeReqMinor = (n) => {
+    if (n.storyReq == null) return 0;
+    const s = String(n.storyReq);
+    const dot = s.indexOf('.');
+    return dot >= 0 ? (parseInt(s.slice(dot + 1), 10) || 0) : (parseInt(s, 10) || 0);
+  };
+  const nodeReqRank = (n) => versionOrder(n.version) * 100 + nodeReqMinor(n);
+
+  /** Nodes the player can actually reach with their cleared packs + story step. */
   function availableNodes() {
     const vs = enabledVersions();
+    const rank = playerRank();
     return WORLD.nodes
-      .filter((n) => !n.version || vs.has(n.version))
+      .filter((n) => {
+        if (n.version && !vs.has(n.version)) return false;
+        if (n.version && n.storyReq != null && rank < nodeReqRank(n)) return false;
+        return true;
+      })
       .slice()
       .sort((a, b) => a.name_en.localeCompare(b.name_en));
   }
@@ -255,10 +284,74 @@
 
   // ---- render: config -------------------------------------------------------
   function setVersion(id) {
+    const changed = state.version !== id;
     state.version = id;
+    if (changed) state.minor = 0; // re-entering a pack starts at its .0 story
     pruneUnavailable();
     saveState();
     refreshAll();
+    if (state.from && state.to) doFind();
+  }
+
+  function setMinor(m) {
+    state.minor = m;
+    pruneUnavailable();
+    saveState();
+    refreshAll();
+    if (state.from && state.to) doFind();
+  }
+
+  // The horizontal "story-step" timeline shown under the current major version:
+  // same DQ progress-track idea, turned 90° and styled distinctly (cyan, small).
+  function renderMinorTrack() {
+    const v = versionMeta(state.version);
+    const minors = minorList();
+    if (!v || minors.length <= 1) return null; // nothing to choose within this pack
+
+    const cur = currentMinor();
+    // Which story steps unlock a tracked zone (for the dot marker + tooltip).
+    const unlocksByMinor = {};
+    WORLD.nodes.forEach((n) => {
+      if (n.version === state.version && n.storyReq != null) {
+        const mm = nodeReqMinor(n);
+        (unlocksByMinor[mm] = unlocksByMinor[mm] || []).push(n.name_en);
+      }
+    });
+
+    const track = document.createElement('div');
+    track.className = 'mtrack';
+    track.setAttribute('role', 'radiogroup');
+    track.setAttribute('aria-label', 'Story progress within ' + (v.short || v.name_en));
+
+    minors.forEach((m) => {
+      const cls = m < cur ? 'is-done' : (m === cur ? 'is-current' : 'is-future');
+      const label = v.order + '.' + m;
+      const unlocks = unlocksByMinor[m];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mstep ' + cls;
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', m === cur ? 'true' : 'false');
+      btn.tabIndex = m === cur ? 0 : -1;
+      btn.setAttribute('aria-label',
+        'Story ' + label + (unlocks ? ' — unlocks ' + unlocks.join(', ') : ''));
+      if (unlocks) btn.title = 'Unlocks: ' + unlocks.join(', ');
+      btn.innerHTML =
+        '<span class="mdot' + (unlocks ? ' has-unlock' : '') + '" aria-hidden="true"></span>' +
+        '<span class="mstep-label">' + esc(label) + '</span>';
+      btn.addEventListener('click', () => setMinor(m));
+      btn.addEventListener('keydown', (e) => {
+        const idx = minors.indexOf(m);
+        let next = null;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = minors[idx + 1];
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = minors[idx - 1];
+        else return;
+        e.preventDefault();
+        if (next != null) setMinor(next);
+      });
+      track.appendChild(btn);
+    });
+    return track;
   }
 
   function renderVersions() {
@@ -299,6 +392,12 @@
         if (target) setVersion(target.id);
       });
       wrap.appendChild(btn);
+
+      // Nest the story-step timeline directly under the current major version.
+      if (v.order === selOrder) {
+        const mt = renderMinorTrack();
+        if (mt) wrap.appendChild(mt);
+      }
     });
 
     // Status badge on the section header (visible even when collapsed).
@@ -519,6 +618,7 @@
     const toNode = nodeById(state.to);
     const config = {
       versions: [...enabledVersions()],
+      versionRank: playerRank(),
       zoomPoints: state.zoomPoints,
       abilities: state.abilities,
       emblems: [...effectiveEmblems()],

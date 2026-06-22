@@ -544,6 +544,80 @@ summary.config-h3:hover {
 .vstep.is-future .vstep-en { color: var(--dq-muted); }
 .vstep.is-future .vstep-jp { opacity: 0.7; }
 
+/* ---------- minor-version (story-step) timeline ----------
+   The same progress-track idea turned 90°, nested under the current major
+   step. Deliberately distinct from the gold vertical track: cyan + smaller. */
+.mtrack {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.1rem 0.15rem;
+  margin: 0.1rem 0 0.35rem 36px;   /* align under the major-step label */
+  padding: 0.35rem 0.5rem;
+  border-left: 2px solid rgba(103, 232, 255, 0.28);
+  border-radius: 0 8px 8px 0;
+  background: rgba(103, 232, 255, 0.05);
+}
+.mstep {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 2.1rem;
+  font: inherit;
+  color: var(--dq-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.15rem 0.1rem;
+  border-radius: 6px;
+  transition: background 0.12s;
+}
+.mstep:hover { background: rgba(103, 232, 255, 0.08); }
+.mstep:focus-visible { outline: 2px solid var(--dq-cyan); outline-offset: 1px; }
+/* the horizontal connector between adjacent dots */
+.mstep:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 9px;            /* through the dot centre */
+  left: 60%;
+  width: 80%;
+  height: 2px;
+  background: rgba(103, 232, 255, 0.22);
+  z-index: 0;
+}
+.mstep.is-done:not(:last-child)::after { background: var(--dq-cyan); }
+.mdot {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--dq-muted);
+  background: var(--dq-window);
+  transition: all 0.15s;
+}
+.mstep.is-done .mdot { border-color: var(--dq-cyan); background: var(--dq-cyan); }
+.mstep.is-current .mdot {
+  width: 15px;
+  height: 15px;
+  border-color: var(--dq-cyan);
+  background: radial-gradient(circle, var(--dq-cyan) 0 30%, var(--dq-window) 40% 100%);
+  box-shadow: 0 0 0 3px rgba(103, 232, 255, 0.18), 0 0 9px rgba(103, 232, 255, 0.5);
+}
+.mstep.is-future .mdot { opacity: 0.55; }
+/* a story step that unlocks a tracked zone gets a small gold ring accent */
+.mdot.has-unlock { box-shadow: 0 0 0 2px rgba(255, 210, 85, 0.55); }
+.mstep.is-current .mdot.has-unlock {
+  box-shadow: 0 0 0 3px rgba(255, 210, 85, 0.5), 0 0 9px rgba(103, 232, 255, 0.5);
+}
+.mstep-label { font-size: 0.7rem; line-height: 1; white-space: nowrap; }
+.mstep.is-current .mstep-label { color: var(--dq-cyan); font-weight: 600; }
+.mstep.is-done .mstep-label { color: var(--dq-text); }
+
 .chips { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0; padding: 0; }
 .chip {
   display: inline-flex;
