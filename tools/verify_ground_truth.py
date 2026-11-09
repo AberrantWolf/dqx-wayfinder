@@ -90,6 +90,7 @@ CONTINENT_INDEX = [
     ("dq10_map_m.html",     "makai",     None),   # 魔界
     ("dq10_map_v6.html",    "forlion",   None),   # 天星郷フォーリオン
     ("dq10_map_v7.html",    "zenias",    None),   # 果ての大地ゼニアス
+    ("dq10_map_v8.html",    "yumagram",  None),   # ユーマグラム
 ]
 
 # Version-prefixed URL stems → version hint (the wiki's own naming convention for
@@ -103,26 +104,132 @@ URL_VERSION_PREFIX = {
     "dq10_map_v8": "v8",
 }
 
-# Known JP spelling variants between the wiki and world.js. The whole point of the
-# tool is to SURFACE such differences, so keep this list tiny and only add aliases
-# that are confirmed to be the same place spelled differently (kana/okurigana),
-# never genuinely different names. Maps world.js name_jp -> wiki name_jp.
-JP_ALIASES = {
-    # e.g. "ナグアの洞くつ": "ナグアの洞窟",  # uncomment once confirmed identical place
+# The casino island's map sits outside the continent index's parsed sections.
+EXTRA_WIKI_MAPS = {
+    "dq10_map_l3.html": ("娯楽島ラッカラン", "central", "v1"),
 }
 
-# world.js edge type that corresponds to physical「隣接地域」adjacency on the wiki.
-# Only `walk` is true physical adjacency. Carriage (馬車) is a hub-jump service
-# whose destinations are usually NOT adjacent, and boat/train/portal/travel_door
-# are likewise travel services — none of them appear in a 隣接地域 list, so they
-# are excluded from the adjacency diff (carriage edges are counted separately).
+# Location evidence outside the indexed wiki maps. Keep separate from the
+# adjacency inputs so these links cannot stand in for missing map boundaries.
+SUPPLEMENTAL_LOCATIONS = {
+    "バカンウグレ遺跡": "https://dq10.i-k-e.net/story/ver7_0/",
+    "とこしえの神殿": "https://dq10.i-k-e.net/story/ver6_2/",
+    "妖精図書館": "https://hiroba.dqx.jp/sc/topics/detail/024d7f84fff11dd7e8d9c510137a2381/",
+    "ガミルゴの盾島": "https://xn--10-yg4a1a3kyh.jp/dq10_chart_5.0.html",
+    "ガズバランの封洞": "https://dragon-quest.jp/ten/update/10th/quest.php",
+    "大魔王城": "https://dragon-quest.jp/ten/chart/ver5_2/03.php",
+    "ジュレー島下層遺跡": "https://kinok.blog/jure-tou_kasou/",
+    "奈落の門": "https://dq10.i-k-e.net/story/ver2_4/",
+    "港町レンドア": "https://dq10.org/chart-rendoa.html",
+    "ピラミッド": "https://dq10.i-k-e.net/pyramid/",
+    "ロンダ岬": "https://dragon-quest.jp/ten/chart/o01.php",
+    "試みの荒野 下層": "https://dragon-quest.jp/ten/chart/ver6_0/01.php",
+    "時見の泉": "https://dq10.i-k-e.net/story/ver7_4/",
+    "キュロン草園": "https://dragon-quest.jp/ten/chart/ver7_4/01.php",
+}
+
+# Quest 465 rebuilds the village after the 3.5 finale. Its map is listed
+# under Version 2 because the original village is visited in that story.
+REVIEWED_STORY_REQUIREMENTS = {
+    "新エテーネの村": ("3.5", "https://dq10.i-k-e.net/story/ver3_l/q465"),
+    "奈落の門": ("2.4", "https://dq10.i-k-e.net/story/ver2_4/"),
+    "大魔王城": ("5.2", "https://dragon-quest.jp/ten/chart/ver5_2/03.php"),
+    "とこしえの神殿": ("6.2", "https://dq10.i-k-e.net/story/ver6_2/"),
+}
+
+# Spelling variants with the same meaning. Shared map pages are listed separately.
+JP_ALIASES = {
+    "アラハギーロ王国": "アラハギ―ロ王国",
+    "残響の海蝕洞": "残響の海蝕銅",
+}
+
+# Field names and sublocations that share a single map in the wiki index.
+# These aliases apply to map matching only. The graph keeps each sublocation.
+SHARED_MAP_PAGES = {
+    "アズラン地方": "木かげの集落",
+    "イナミノ街道": "山間の関所",
+    "オルフェア地方東": "ピィピのお宿",
+    "ギルザッド地方": "入り江の集落",
+    "ゴブル砂漠東": "オアシスの隊商宿",
+    "ゴブル砂漠西": "商人たちのテント",
+    "チョッピ荒野": "荒野の休息所",
+    "ブーナー熱帯雨林": "密林の野営地",
+    "モガリム街道": "モガレキャンプ",
+    "レーナム緑野": "祈りの宿",
+    "ワルド水源": "湖上の休息所",
+    "ヴェリナード領南": "海辺の交易所",
+    "ザマ峠": "ザマ烽火台",
+    "ジュレー島下層大空洞": "ジュレー島下層",
+    "落陽の草原": "ガケっぷち村",
+    "いざないの間": "聖都エジャルナ",
+}
+
+# Wiki links list these maps as adjacent even when the crossing uses a service.
+# Only the reviewed transport type satisfies each candidate. See the audit notes.
+ADJACENT_TRANSPORT = {
+    frozenset((a, b)): typ
+    for a, b, typ in [
+        ("キュララナ海岸", "海辺の交易所", "boat"),
+        ("ヴェリナード城下町", "海辺の交易所", "boat"),
+        ("ヴェリナード城下町", "ヴェリナード領北", "boat"),
+        ("ヴェリナード領西", "海辺の交易所", "boat"),
+        ("ケラコーナ原生林", "密林の野営地", "boat"),
+        ("ジュレー島下層", "祈りの宿", "boat"),
+        ("フォーリオン外郭", "天涙の大水源", "portal"),
+        ("フォーリオン外郭", "豊穣の密林", "portal"),
+        ("フォーリオン外郭", "輝きの草原", "portal"),
+        ("神墟ナドラグラム", "聖都エジャルナ", "travel_door"),
+        ("とこしえの氷原", "烈火の渓谷", "travel_door"),
+        ("白霜の流氷野", "闇の辺獄", "travel_door"),
+        ("楽園", "オーフィーヌの海", "travel_door"),
+        ("カシャル海底神殿", "天水の聖塔", "portal"),
+        ("天水の聖塔", "迅雷の丘", "travel_door"),
+        ("迅雷の丘", "赤熱の荒野", "travel_door"),
+        ("王都キィンベル", "パドレア邸", "portal"),
+        ("そなえの場", "フォーリオン外郭", "travel_door"),
+        ("フォーリオン外郭", "フォーリオン造成地", "portal"),
+        ("流砂の海原", "ダラマッド遺跡", "portal"),
+    ]
+}
+
+# Known links that point to the wrong map or the wrong part of a shared map.
+# The Lower Jule ruins have their own entrance and are separate from the cavern.
+MAP_LINK_CORRECTIONS = {
+    frozenset(("ツスクル平野", "謎の地下迷宮")): ("ツスクルの村", "謎の地下迷宮"),
+    frozenset(("はじまりの地", "バカン山道")): None,
+    frozenset(("ジュレー島下層", "ジュレットの町")): None,
+    frozenset(("ジュレー島下層", "ジュレイダ連塔遺跡")): None,
+    # The cave connects the two levels of the Wilderness map.
+    frozenset(("試みの荒野", "戦士の儀礼場")): None,
+}
+
+# Exact in-game names for walks confirmed by sources outside the map index.
+# The supporting maps and walkthroughs are in the adjacency audit.
+SUPPLEMENTAL_WALK_PAIRS = {
+    frozenset(("デフェル荒野", "ピラミッド")),
+    frozenset(("デスディオ暗黒荒原", "大魔王城")),
+    frozenset(("バカン山道", "バカンウグレ遺跡")),
+    frozenset(("バドリー岩石地帯", "ガズバランの封洞")),
+    frozenset(("メギストリスの都", "妖精図書館")),
+    frozenset(("ジュレットの町", "ジュレー島下層遺跡")),
+    frozenset(("ジュレー島下層遺跡", "ジュレイダ連塔遺跡")),
+    frozenset(("ロンダの氷穴", "ロンダ岬")),
+    frozenset(("儀礼場への洞くつ", "試みの荒野 下層")),
+    frozenset(("試みの荒野 下層", "戦士の儀礼場")),
+    frozenset(("マデ島", "時見の泉")),
+    frozenset(("キュロン丘陵", "キュロン湿原")),
+    frozenset(("キュロン湿原", "キュロン草園")),
+}
+
+# Walking is the default for a map border. The reviewed crossings above have
+# their own travel types. Other transport edges are outside the adjacency diff.
 ADJACENCY_EDGE_TYPES = {"walk"}
 
 # A ZONE page URL: a letter-prefix index plus a number (dq10_map_o6.html,
 # dq10_map_z2.html) OR a version-prefixed expansion zone (dq10_map_v3_01.html).
 # This deliberately EXCLUDES bare index/nav links (dq10_map_o.html, _v6.html,
 # _old_o.html, _v8.html) so the site-wide navigation bar never pollutes results.
-ZONE_LINK_RE = re.compile(r"dq10_map_(?:[a-z]+\d+|v\d+_\d+)\.html$")
+ZONE_LINK_RE = re.compile(r"dq10_map_(?:(?!v\d+\.html$)[a-z]+\d+|v\d+_\d+)\.html$")
 
 # --------------------------------------------------------------------------- #
 # HTTP + cache                                                                #
@@ -324,7 +431,6 @@ STORY_GATE_RE = re.compile(
     r"のストーリーで(?:訪れ|来れ|行け|来る|行く)"
     r"|で行ける"
     r"|で訪れる"
-    r"|まで(?:ストーリーを)?進める"
     r"|のストーリーを進める"
     r")"
 )
@@ -366,6 +472,11 @@ def crawl_wiki(fetcher, max_zones=None):
             zones.setdefault(url, rec)
         print("  index %-22s %-10s %3d zones  %s"
               % (index_url, continent_id, len(found), "(cache)" if cached else "(net)"))
+
+    for path, (name, continent, version) in EXTRA_WIKI_MAPS.items():
+        url = urllib.parse.urljoin(WIKI_BASE, path)
+        zones[url] = {"url": url, "name_jp": name, "category": "town",
+                      "continent": continent, "wiki_version_hint": version}
 
     zone_urls = list(zones)
     if max_zones:
@@ -446,7 +557,7 @@ def load_glossary(fetcher, force=False):
 _QS = r"""(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")"""
 _NODE_RE = re.compile(
     r"\bmkx?\(\s*" + _QS + r"\s*,\s*" + _QS + r"\s*,\s*" + _QS +
-    r"\s*,\s*" + _QS + r"\s*,\s*" + _QS + r"\s*,\s*(?:" + _QS + r"|(null))"
+    r"\s*,\s*" + _QS + r"\s*,\s*" + _QS + r"\s*,\s*(?:" + _QS + r"|(null))([^\n]*)"
 )
 _EDGE_RE = re.compile(
     r"\be\(\s*'([^']*)'\s*,\s*'([^']*)'\s*,\s*'([^']*)'([^\n]*)"
@@ -462,7 +573,7 @@ def _pick(*groups):
 
 def parse_world_js(path):
     src = open(path, encoding="utf-8").read()
-    nodes = {}      # id -> {id, name_en, name_jp, type, continent, version}
+    nodes = {}
     for m in _NODE_RE.finditer(src):
         g = m.groups()
         nid = _pick(g[0], g[1])
@@ -471,9 +582,11 @@ def parse_world_js(path):
         typ = _pick(g[6], g[7])
         cont = _pick(g[8], g[9])
         ver = _pick(g[10], g[11])  # g[12] is the literal `null` marker
+        story = re.search(r"\bstoryReq:\s*['\"](\d+\.\d+)['\"]", g[13])
         nodes[nid] = {
             "id": nid, "name_en": name_en, "name_jp": name_jp,
             "type": typ, "continent": cont, "version": ver,
+            "story_req": story.group(1) if story else None,
         }
     edges = []
     for m in _EDGE_RE.finditer(src):
@@ -512,7 +625,7 @@ def build_jp_index(zones):
 
 
 def match_world_to_wiki(nodes, wiki_by_jp, wiki_by_norm):
-    """world node id -> (wiki zone, kind). kind: 'exact' | 'alias' | 'normalized'.
+    """world node id -> (wiki zone, kind).
     Returns (matched, unmatched) where matched maps id -> {"zone", "kind"}."""
     matched, unmatched = {}, []
     for nid, n in nodes.items():
@@ -521,6 +634,8 @@ def match_world_to_wiki(nodes, wiki_by_jp, wiki_by_norm):
             matched[nid] = {"zone": wiki_by_jp[jp], "kind": "exact"}
         elif JP_ALIASES.get(jp) in wiki_by_jp:
             matched[nid] = {"zone": wiki_by_jp[JP_ALIASES[jp]], "kind": "alias"}
+        elif SHARED_MAP_PAGES.get(jp) in wiki_by_jp:
+            matched[nid] = {"zone": wiki_by_jp[SHARED_MAP_PAGES[jp]], "kind": "shared_map"}
         elif normalize_jp(jp) in wiki_by_norm:
             matched[nid] = {"zone": wiki_by_norm[normalize_jp(jp)], "kind": "normalized"}
         else:
@@ -543,10 +658,13 @@ def verify(nodes, edges, zones, adjacency, glossary):
             a, b = url_to_jp.get(u), url_to_jp.get(v)
             if a and b:
                 wiki_pairs.add(frozenset((a, b)))
+    for pair, corrected in MAP_LINK_CORRECTIONS.items():
+        wiki_pairs.discard(pair)
+        if corrected:
+            wiki_pairs.add(frozenset(corrected))
 
     # ---- A. map coverage --------------------------------------------------- #
-    world_jp = {n["name_jp"] for n in nodes.values()}
-    world_norm = {normalize_jp(n["name_jp"]) for n in nodes.values()}
+    matched_urls = {m["zone"]["url"] for m in matched.values()}
     # only compare wiki zones that are real index zones (skip 'external' subs)
     indexed = {z["name_jp"]: z for z in zones.values() if z["category"] != "external"}
     unmatched_set = set(unmatched)
@@ -554,47 +672,61 @@ def verify(nodes, edges, zones, adjacency, glossary):
         (n["id"], n["name_jp"], n["continent"], n["version"])
         for nid, n in nodes.items() if nid in unmatched_set
     )
+    supplemental_locations = [
+        (nid, jp, SUPPLEMENTAL_LOCATIONS[jp]) for nid, jp, _, _ in nodes_without_wiki
+        if jp in SUPPLEMENTAL_LOCATIONS
+    ]
     wiki_without_node = sorted(
         (jp, z["continent"], z["url"])
         for jp, z in indexed.items()
-        if jp not in world_jp and normalize_jp(jp) not in world_norm
+        if z["url"] not in matched_urls
     )
 
     # nodes that only matched via normalisation/alias — same place, JP spelling
     # differs between world.js and the wiki. A finding, not an error.
     spelling_diffs = sorted(
         (nid, nodes[nid]["name_jp"], zone_of(nid)["name_jp"], zone_of(nid)["url"])
-        for nid, m in matched.items() if m["kind"] != "exact"
+        for nid, m in matched.items() if m["kind"] in ("alias", "normalized")
     )
 
-    # ---- B. adjacency (walk only) ------------------------------------------ #
-    world_pairs = {}   # frozenset(jpA,jpB) -> edge meta
-    unverifiable = 0
+    # ---- B. adjacency ------------------------------------------------------ #
+    walk_pairs = set()
+    transport_pairs = set()
+    unverifiable = []
     carriage_excluded = 0
     for ed in edges:
         if ed["type"] == "carriage":
             carriage_excluded += 1
             continue
-        if ed["type"] not in ADJACENCY_EDGE_TYPES:
-            continue
         na, nb = nodes.get(ed["from"]), nodes.get(ed["to"])
         if not na or not nb:
             continue
+        raw_pair = frozenset((na["name_jp"], nb["name_jp"]))
+        if ed["type"] in ADJACENCY_EDGE_TYPES and raw_pair in SUPPLEMENTAL_WALK_PAIRS:
+            walk_pairs.add(raw_pair)
+            continue
         if ed["from"] not in matched or ed["to"] not in matched:
-            unverifiable += 1
+            if ed["type"] in ADJACENCY_EDGE_TYPES:
+                unverifiable.append(tuple(sorted((na["name_jp"], nb["name_jp"]))))
             continue
         # compare using the wiki's own name for each endpoint
         ja = zone_of(ed["from"])["name_jp"]
         jb = zone_of(ed["to"])["name_jp"]
-        world_pairs[frozenset((ja, jb))] = ed
+        pair = frozenset((ja, jb))
+        if ed["type"] in ADJACENCY_EDGE_TYPES:
+            walk_pairs.add(pair)
+        elif ADJACENT_TRANSPORT.get(pair) == ed["type"]:
+            transport_pairs.add(pair)
 
+    supported_walk_pairs = wiki_pairs | SUPPLEMENTAL_WALK_PAIRS
     edges_unsupported = sorted(
-        tuple(sorted(pair)) for pair in world_pairs
-        if pair not in wiki_pairs and len(pair) == 2
+        tuple(sorted(pair)) for pair in walk_pairs
+        if len(pair) == 2
+        and (pair not in supported_walk_pairs or pair in ADJACENT_TRANSPORT)
     )
 
     # wiki adjacencies between two zones that BOTH map to a world node but have
-    # no world.js walk edge — candidate missing edges.
+    # no world.js edge with the expected travel method — candidate missing edges.
     jp_to_node = {}
     for nid in matched:
         jp_to_node.setdefault(zone_of(nid)["name_jp"], nid)
@@ -603,8 +735,14 @@ def verify(nodes, edges, zones, adjacency, glossary):
         if len(pair) != 2:
             continue
         a, b = tuple(pair)
-        if a in jp_to_node and b in jp_to_node and pair not in world_pairs:
+        supported = transport_pairs if pair in ADJACENT_TRANSPORT else walk_pairs
+        if a in jp_to_node and b in jp_to_node and pair not in supported:
             missing_edges.append(tuple(sorted((a, b))))
+    world_names = {n["name_jp"] for n in nodes.values()}
+    missing_edges.extend(
+        tuple(sorted(pair)) for pair in SUPPLEMENTAL_WALK_PAIRS - walk_pairs
+        if pair <= world_names
+    )
     missing_edges = sorted(set(missing_edges))
 
     # ---- C. english names -------------------------------------------------- #
@@ -625,6 +763,9 @@ def verify(nodes, edges, zones, adjacency, glossary):
         z = m["zone"]
         hint = z.get("wiki_version_hint")
         n = nodes[nid]
+        reviewed = REVIEWED_STORY_REQUIREMENTS.get(n["name_jp"])
+        if reviewed:
+            hint = "v" + reviewed[0].split(".")[0]
         if hint and n["version"] and hint != n["version"]:
             version_flags.append((nid, n["name_jp"], n["version"], hint, z["continent"]))
     version_flags.sort()
@@ -636,24 +777,24 @@ def verify(nodes, edges, zones, adjacency, glossary):
 
     story_have = []     # every matched node that carries a wiki story_version
     story_flags = []    # the actionable subset
-    for nid, m in matched.items():
-        z = m["zone"]
-        sv = z.get("story_version")
+    for nid, n in nodes.items():
+        z = matched.get(nid, {}).get("zone", {})
+        reviewed = REVIEWED_STORY_REQUIREMENTS.get(n["name_jp"])
+        sv, phrase = reviewed or (z.get("story_version"), z.get("story_phrase"))
         if not sv:
             continue
         smaj, smin = (int(x) for x in sv.split("."))
-        n = nodes[nid]
         nmaj = vmajor(n["version"])
-        story_have.append((nid, n["name_jp"], n["version"], sv, z.get("story_phrase")))
+        story_have.append((nid, n["name_jp"], n["version"], sv, phrase))
         if nmaj is None:
             kind = "node has no version but wiki story-gates it"
         elif smaj > nmaj:
             kind = "wiki requires a HIGHER major version (world.js under-gates)"
-        elif smaj == nmaj and smin > 0:
+        elif smaj == nmaj and smin > int((n.get("story_req") or "0.0").split(".")[1]):
             kind = "intra-version story gate (need the %s story, not just Ver.%d)" % (sv, nmaj)
         else:
             continue  # major version already covers it (minor 0, or world over-gates)
-        story_flags.append((nid, n["name_jp"], n["version"], sv, kind, z.get("story_phrase")))
+        story_flags.append((nid, n["name_jp"], n["version"], sv, kind, phrase))
     story_have.sort()
     story_flags.sort()
 
@@ -666,18 +807,24 @@ def verify(nodes, edges, zones, adjacency, glossary):
             "wiki_adjacency_pairs": len(wiki_pairs),
             "matched_nodes": len(matched),
             "matched_via_spelling_normalization": len(spelling_diffs),
+            "matched_via_shared_map": sum(m["kind"] == "shared_map" for m in matched.values()),
             "unmatched_nodes": len(unmatched),
+            "unmatched_with_supplemental_source": len(supplemental_locations),
+            "locations_without_source": len(unmatched) - len(supplemental_locations),
             "glossary_entries": len(glossary),
-            "walk_edges_unverifiable": unverifiable,
+            "walk_pairs_verified_by_supplemental_sources": len(walk_pairs & SUPPLEMENTAL_WALK_PAIRS),
+            "walk_edges_unverifiable": len(unverifiable),
             "carriage_edges_excluded": carriage_excluded,
             "nodes_with_wiki_story_version": len(story_have),
             "story_progress_flags": len(story_flags),
         },
         "nodes_without_wiki": nodes_without_wiki,
+        "supplemental_locations": supplemental_locations,
         "wiki_without_node": wiki_without_node,
         "jp_spelling_differences": spelling_diffs,
         "edges_unsupported_by_wiki": edges_unsupported,
         "wiki_adjacencies_missing_from_world": missing_edges,
+        "walk_edges_unverifiable": sorted(unverifiable),
         "english_name_mismatches": name_mismatches,
         "english_name_missing_from_glossary": name_missing,
         "version_hint_flags": version_flags,
@@ -705,6 +852,7 @@ def write_report(report, zones, out_md):
     for k, v in c.items():
         w("| %s | %s |" % (k.replace("_", " "), v))
     w("")
+    w("The world edge count covers authored links. It excludes generated railway and warp edges.\n")
     w("> Version comparison is a **hint only** — the wiki has no explicit version "
       "field, so `wiki_version_hint` is derived from continent grouping + "
       "version-prefixed URLs. Treat flags as leads to check, not proof.\n")
@@ -722,8 +870,8 @@ def write_report(report, zones, out_md):
 
     section(
         "A1. world.js nodes with NO matching wiki zone",
-        "Node `name_jp` not found on the wiki (spelling variant, fan-named, or "
-        "wiki gap). Each blocks adjacency verification for its edges.",
+        "These locations lack a standalone match in the wiki map inputs. "
+        "See A4 for locations confirmed by supplemental sources.",
         report["nodes_without_wiki"],
         lambda r: "`%s` — %s (%s / %s)" % (r[0], r[1], r[2], r[3]),
     )
@@ -741,18 +889,30 @@ def write_report(report, zones, out_md):
         lambda r: "`%s` world=%s wiki=%s — %s" % (r[0], r[1], r[2], r[3]),
     )
     section(
+        "A4. Unmatched locations confirmed by supplemental sources",
+        "These sources confirm the locations. Supplemental walk pairs are checked separately.",
+        report["supplemental_locations"],
+        lambda r: "`%s` %s — [source](%s)" % tuple(r),
+    )
+    section(
         "B1. world.js walk edges NOT supported by wiki 隣接地域",
-        "Both endpoints matched to the wiki, but the wiki does not list them as "
-        "adjacent. Suspicious walk edges — verify or remove. (Carriage/boat/train "
-        "edges are excluded — they are travel services, not physical adjacency.)",
+        "Both endpoints matched to the wiki, but the maps lack a walking border "
+        "or use a verified transport service.",
         report["edges_unsupported_by_wiki"],
         lambda r: "%s ↔ %s" % (r[0], r[1]),
     )
     section(
         "B2. wiki adjacencies MISSING from world.js",
-        "Wiki lists these as adjacent and both zones exist as world.js nodes, but "
-        "there is no walk/carriage edge — candidate missing edges.",
+        "Sources list these as adjacent and both zones exist as world.js nodes, but "
+        "there is no corresponding walk edge or confirmed transport connection. "
+        "Review the travel method before adding a link.",
         report["wiki_adjacencies_missing_from_world"],
+        lambda r: "%s ↔ %s" % (r[0], r[1]),
+    )
+    section(
+        "B3. walking edges that could not be checked",
+        "At least one endpoint has no matching map and the pair has no supplemental source.",
+        report["walk_edges_unverifiable"],
         lambda r: "%s ↔ %s" % (r[0], r[1]),
     )
     section(
@@ -777,20 +937,16 @@ def write_report(report, zones, out_md):
     )
     section(
         "E1. story-progress gates (minor version from wiki body)",
-        "The wiki body cites a specific バージョンN.M story step to reach this zone. "
-        "Our model gates by MAJOR version only, so a player who just unlocked Ver.N "
-        "may not actually be able to get here yet. The wiki has no quest IDs, so this "
-        "minor version + phrase is the most precise gate available.",
+        "The source cites a later story step than the graph currently requires.",
         report["story_progress_flags"],
-        lambda r: "`%s` %s — world=%s, wiki story=%s → %s  〔%s〕"
+        lambda r: "`%s` %s — world=%s, source story=%s → %s  〔%s〕"
                   % (r[0], r[1], r[2], r[3], r[4], r[5]),
     )
     section(
-        "E2. all nodes with a wiki story-version (reference)",
-        "Every matched node whose wiki page states a バージョンN.M story step "
-        "(includes the E1 subset). Useful as raw data for a 'story requirement' note.",
+        "E2. Story requirements found in the sources",
+        "Includes requirements reviewed against story walkthroughs and hints extracted from map pages.",
         report["nodes_with_story_version"],
-        lambda r: "`%s` %s — world=%s, wiki story=%s  〔%s〕"
+        lambda r: "`%s` %s — world=%s, source story=%s  〔%s〕"
                   % (r[0], r[1], r[2], r[3], r[4]),
     )
 

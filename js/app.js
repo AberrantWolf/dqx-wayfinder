@@ -18,8 +18,7 @@
   // Each ability: clean name + a description (shown in an info popup), links to
   // community guides (English + Japanese) on how to unlock it, and an optional
   // `version` it genuinely requires in *story progress* (not merely the patch
-  // that introduced it). Most travel features are available to a Version 1
-  // player on the modern client; only Mega Zoomstone is truly story-gated.
+  // that introduced it), plus an optional minor story requirement.
   const ABILITIES = [
     {
       id: 'zoom', name_en: 'Zoomstone', name_jp: 'ルーラストーン',
@@ -31,8 +30,15 @@
       id: 'mega_zoom', name_en: 'Mega Zoomstone', name_jp: 'メガルーラストーン',
       desc: 'A single stone that opens a menu of major towns and camps, so you can warp to any of them without registering each one. Obtained from Quest 447 at true Granzdoora — needs the Version 2.1 story.',
       version: 'v2',
+      storyReq: '2.1',
       guide_en: 'https://dragonquest.fandom.com/wiki/Mega_Zoomstone',
       guide_jp: 'https://dragon-quest.jp/ten/other/rura.php',
+    },
+    {
+      id: 'chime_of_time', name_en: 'Chime of Time', name_jp: '時渡りの鈴',
+      desc: 'Obtained on arrival at Emerging Coast in Version 8. Register the Yumagram destinations you already have on your Chime of Time menu below.',
+      version: 'v8',
+      guide_jp: 'https://hiroba.dqx.jp/sc/topics/detail/608b30e45f4b60adb254a8127a6da8ef/',
     },
     {
       id: 'content_guide', name_en: 'Content Guide warp', name_jp: 'コンテンツガイド',
@@ -72,11 +78,13 @@
   // Per-edge-type presentation.
   const STEP_STYLE = {
     zoom: { icon: '🌀', verb: 'Zoom to' },
+    chime: { icon: '🔔', verb: 'Use the Chime of Time to reach' },
     portal: { icon: '✨', verb: 'Warp to' },
     travel_door: { icon: '🚪', verb: 'Take the Travel Door to' },
     walk: { icon: '🥾', verb: 'Walk to' },
     dolboard: { icon: '🛹', verb: 'Ride your Dolboard to' },
     boat: { icon: '⛴️', verb: 'Sail to' },
+    fly: { icon: '🐉', verb: 'Fly to' },
     carriage: { icon: '🐴', verb: 'Take the carriage to' },
     train: { icon: '🚆', verb: 'Take the railway to' },
     npc_warp: { icon: '🧚', verb: 'Use a Bashikko to warp to' },
@@ -127,6 +135,7 @@
   // ---- helpers --------------------------------------------------------------
   const $ = (sel, root) => (root || document).querySelector(sel);
   const nodeById = (id) => WORLD.nodes.find((n) => n.id === id);
+  const isWarpPoint = (node) => node.zoomable || node.chimePoint;
   const versionName = (id) => {
     const v = WORLD.versions.find((x) => x.id === id);
     return v ? v.name_en : id;
@@ -137,8 +146,6 @@
     const v = WORLD.versions.find((x) => x.id === state.version);
     return v ? v.order : 1;
   };
-  const abilityAvailable = (a) =>
-    !a.version || selectedVersionOrder() >= versionOrder(a.version);
   // At story progress 2.x+ you've necessarily collected all V1 emblems.
   const emblemsCleared = () => selectedVersionOrder() >= 2;
   const effectiveEmblems = () => emblemsCleared()
@@ -170,6 +177,7 @@
     return dot >= 0 ? (parseInt(s.slice(dot + 1), 10) || 0) : (parseInt(s, 10) || 0);
   };
   const nodeReqRank = (n) => versionOrder(n.version) * 100 + nodeReqMinor(n);
+  const abilityAvailable = (a) => !a.version || playerRank() >= nodeReqRank(a);
 
   /** Nodes the player can actually reach with their cleared packs + story step. */
   function availableNodes() {
@@ -218,7 +226,7 @@
   // ---- combobox -------------------------------------------------------------
   // Reusable autocomplete bound to a .combo element. onSelect(node) is called
   // with the chosen node. `mode` 'pick' keeps the text; 'add' clears after pick.
-  function makeCombo(comboEl, { onSelect, mode = 'pick', getOptions }) {
+  function makeCombo(comboEl, { onSelect, onEdit, mode = 'pick', getOptions }) {
     const input = $('.combo-input', comboEl);
     const list = $('.combo-list', comboEl);
     let activeIdx = -1;
@@ -258,11 +266,19 @@
     }
 
     input.addEventListener('focus', render);
-    input.addEventListener('input', render);
+    input.addEventListener('input', () => {
+      if (onEdit) onEdit();
+      render();
+    });
+    input.addEventListener('blur', close);
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.min(activeIdx + 1, current.length - 1)); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(activeIdx - 1, 0)); }
-      else if (e.key === 'Enter') {
+      if (e.isComposing) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!list.classList.contains('open')) render();
+        const direction = e.key === 'ArrowDown' ? 1 : -1;
+        setActive(current.length ? Math.max(0, Math.min(activeIdx + direction, current.length - 1)) : -1);
+      } else if (e.key === 'Enter') {
         if (activeIdx >= 0 && current[activeIdx]) { e.preventDefault(); choose(current[activeIdx]); }
       } else if (e.key === 'Escape') { close(); }
     });
@@ -276,9 +292,10 @@
     document.addEventListener('click', (e) => { if (!comboEl.contains(e.target)) close(); });
 
     return {
-      setValue(node) { input.value = node ? node.name_en : ''; },
-      clear() { input.value = ''; },
-      input,
+      setValue(node) {
+        input.value = node ? node.name_en : '';
+        close();
+      },
     };
   }
 
@@ -290,7 +307,7 @@
     pruneUnavailable();
     saveState();
     refreshAll();
-    if (state.from && state.to) doFind();
+    doFind();
   }
 
   function setMinor(m) {
@@ -298,7 +315,7 @@
     pruneUnavailable();
     saveState();
     refreshAll();
-    if (state.from && state.to) doFind();
+    doFind();
   }
 
   // The horizontal "story-step" timeline shown under the current major version:
@@ -347,7 +364,10 @@
         else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = minors[idx - 1];
         else return;
         e.preventDefault();
-        if (next != null) setMinor(next);
+        if (next != null) {
+          setMinor(next);
+          $('.mstep.is-current').focus();
+        }
       });
       track.appendChild(btn);
     });
@@ -389,7 +409,10 @@
         else return;
         e.preventDefault();
         const target = list.find((x) => x.order === next);
-        if (target) setVersion(target.id);
+        if (target) {
+          setVersion(target.id);
+          $('.vstep.is-current').focus();
+        }
       });
       wrap.appendChild(btn);
 
@@ -406,23 +429,16 @@
       const cur = WORLD.versions.find((v) => v.id === state.version);
       badge.textContent = cur ? 'in ' + (cur.short || cur.name_en) : '';
     }
-
-    // Keep keyboard focus on the current step after a re-render.
-    const cur = wrap.querySelector('.vstep.is-current');
-    if (cur && wrap.contains(document.activeElement)) cur.focus();
   }
 
   function renderAbilities() {
     const wrap = $('#abilities');
     const have = new Set(state.abilities);
-    let changed = false;
     wrap.innerHTML = '';
 
     ABILITIES.forEach((a) => {
       const vmeta = a.version ? versionMeta(a.version) : null;
       const available = abilityAvailable(a);
-      // A locked ability can't be owned — drop it from progress.
-      if (!available && have.has(a.id)) { have.delete(a.id); changed = true; }
       const checked = have.has(a.id) && available;
 
       const row = document.createElement('div');
@@ -445,16 +461,17 @@
         if (e.target.checked) s.add(a.id); else s.delete(a.id);
         state.abilities = [...s];
         saveState();
+        clearResults();
       });
       head.appendChild(label);
 
       if (vmeta) {
         const tag = document.createElement('span');
         tag.className = 'version-tag' + (available ? '' : ' locked');
-        tag.textContent = vmeta.short;
+        tag.textContent = a.storyReq || vmeta.short;
         tag.title = available
-          ? 'Unlocks in ' + vmeta.short
-          : 'Not available until ' + vmeta.short;
+          ? 'Unlocks in ' + tag.textContent
+          : 'Not available until ' + tag.textContent;
         head.appendChild(tag);
       }
 
@@ -486,8 +503,6 @@
       row.appendChild(panel);
       wrap.appendChild(row);
     });
-
-    if (changed) { state.abilities = [...have]; saveState(); }
   }
 
   function renderEmblems() {
@@ -531,8 +546,9 @@
   function renderZoomChips() {
     const wrap = $('#zoom-chips');
     wrap.innerHTML = '';
+    const available = new Map(availableNodes().filter(isWarpPoint).map((n) => [n.id, n]));
     state.zoomPoints
-      .map(nodeById)
+      .map((id) => available.get(id))
       .filter(Boolean)
       .forEach((n) => {
         const li = document.createElement('li');
@@ -543,6 +559,7 @@
           state.zoomPoints = state.zoomPoints.filter((id) => id !== n.id);
           saveState();
           renderZoomChips();
+          clearResults();
         });
         wrap.appendChild(li);
       });
@@ -550,7 +567,6 @@
 
   function pruneUnavailable() {
     const ok = new Set(availableNodes().map((n) => n.id));
-    state.zoomPoints = state.zoomPoints.filter((id) => ok.has(id));
     if (state.from && !ok.has(state.from)) state.from = null;
     if (state.to && !ok.has(state.to)) state.to = null;
   }
@@ -608,6 +624,16 @@
   }
 
   // ---- find -----------------------------------------------------------------
+  function clearResults() {
+    $('#results').textContent = '';
+  }
+
+  function setEndpoint(key, id) {
+    state[key] = id;
+    saveState();
+    clearResults();
+  }
+
   function doFind() {
     const box = $('#results');
     if (!state.from || !state.to) {
@@ -620,7 +646,8 @@
       versions: [...enabledVersions()],
       versionRank: playerRank(),
       zoomPoints: state.zoomPoints,
-      abilities: state.abilities,
+      abilities: ABILITIES.filter((a) => abilityAvailable(a) && state.abilities.includes(a.id))
+        .map((a) => a.id),
       emblems: [...effectiveEmblems()],
     };
     const result = window.DQXGraph.findPath(WORLD, config, state.from, state.to);
@@ -647,20 +674,23 @@
     }
 
     fromCombo = makeCombo($('[data-combo="from"]'), {
-      onSelect: (n) => { state.from = n.id; saveState(); },
+      onSelect: (n) => setEndpoint('from', n.id),
+      onEdit: () => setEndpoint('from', null),
     });
     toCombo = makeCombo($('[data-combo="to"]'), {
-      onSelect: (n) => { state.to = n.id; saveState(); },
+      onSelect: (n) => setEndpoint('to', n.id),
+      onEdit: () => setEndpoint('to', null),
     });
     makeCombo($('[data-combo="zoom"]'), {
       mode: 'add',
       getOptions: () => availableNodes().filter(
-        (n) => n.zoomable !== false && !state.zoomPoints.includes(n.id)),
+        (n) => isWarpPoint(n) && !state.zoomPoints.includes(n.id)),
       onSelect: (n) => {
         if (!state.zoomPoints.includes(n.id)) {
           state.zoomPoints.push(n.id);
           saveState();
           renderZoomChips();
+          clearResults();
         }
       },
     });
@@ -671,20 +701,16 @@
       saveState();
       fromCombo.setValue(state.from ? nodeById(state.from) : null);
       toCombo.setValue(state.to ? nodeById(state.to) : null);
+      clearResults();
     });
     $('#reset').addEventListener('click', () => {
       state = defaultState();
       saveState();
-      fromCombo.clear();
-      toCombo.clear();
-      $('#results').innerHTML = '';
+      clearResults();
       refreshAll();
     });
 
-    if (WORLD.seed) {
-      $('#data-note').textContent = 'Map data is a work-in-progress seed.';
-    }
-
+    pruneUnavailable();
     refreshAll();
   }
 

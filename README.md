@@ -1,19 +1,19 @@
 # DQX Wayfinder
 
 A little fan-made tool for **Dragon Quest X Online**: tell it where you are and
-where you want to go, and it gives you the shortest route — taking into account
-which content packs you've cleared and which Zoom points you've registered.
+where you want to go, and it estimates the quickest route using your story
+progress, travel abilities, and registered warp points.
 
 > Not affiliated with Square Enix. Place data comes from community wikis.
 
 ## What it does
 
-- **Shortest-path routing** across the world (Dijkstra), weighted so the result
-  is the *fastest to actually play*, not just the fewest hops.
+- **Shortest-path routing** across the mapped areas (Dijkstra), using relative
+  travel costs.
 - **Filters by your progress** — only places you can reach with your cleared
   content packs are offered.
-- **Models the real travel mechanics**: Zoom / Luula Stone warps to your
-  registered points, Travel Doors (旅の扉), boats, Dolboard, transport NPCs, etc.
+- **Travel methods** include Zoomstone and Chime of Time warps, Travel Doors
+  (旅の扉), boats, the Dolboard, and transport NPCs.
 - **Bilingual** — search places by English (fan names) or Japanese.
 - Your setup (packs, abilities, Zoom points) is saved in your browser.
 
@@ -44,6 +44,12 @@ The app code never needs to change as the map grows.
 
 ## Status
 
-The engine and UI are complete. The map data in `data/world.js` is being built
-out from verified wiki research (`research/`); it currently ships with a small
-seed so the app is runnable.
+The map covers the base continents and selected expansion areas through
+Version 8.1. For the first trip to Yumagram, route from True Gran Zedora Castle
+through Kyropia. For return visits, enable Chime of Time and add a destination
+you already have on its menu. Story filters work at patch granularity. Route
+notes list quest and story events that can still gate travel within a patch.
+
+See [the map verifier](tools/README.md) for the glossary and map sources.
+Yumagram connections come from the [Version 8 maps](https://xn--10-yg4a1a3kyh.jp/dq10_map_v8.html).
+Cross-world travel follows the [Version 8.1 update](https://hiroba.dqx.jp/sc/topics/detail/e02a35b1563d0db53486ec068ebab80f/).

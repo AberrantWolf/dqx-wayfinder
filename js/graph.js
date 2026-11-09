@@ -22,11 +22,13 @@
   // Tune these in one place.
   const TYPE_COST = {
     zoom: 1,        // Zoom spell / Luula Stone — near-instant warp to a registered point
+    chime: 1,       // Chime of Time — Yumagram travel
     portal: 1,      // hub / my-town style warps
     travel_door: 2, // 旅の扉 — gate between adjacent zones
     npc_warp: 2,    // NPC transport service (ferrywoman / "boom girl" / etc.)
     train: 2,       // rail transport
     boat: 4,        // ferries / liners between ports
+    fly: 4,         // flying dragon in True Rendacia
     carriage: 3,    // 馬車 intra-continent stagecoach (~25G)
     dolboard: 3,    // ドルボード hoverboard across a field
     walk: 5,        // on foot across a field
@@ -133,6 +135,7 @@
     for (const edge of world.edges) {
       // Edge can require a content pack of its own (e.g. a boat route added in 3.0).
       if (edge.version && !versions.has(edge.version)) continue;
+      if (edge.storyReq != null && playerRank < nodeRequiredRank(edge, world)) continue;
 
       // Edge can require an ability (explicit on the edge, or implied by its type).
       const needAbility = edge.requiresAbility || TYPE_REQUIRES_ABILITY[edge.type];
@@ -157,9 +160,10 @@
     //        cost:      optional cost override,
     //        version:   optional content-pack required for the whole rule,
     //        fromFlag:  node flag origins must have (omitted = any available),
-    //        toFlag:    node flag destinations must have, OR
-    //        registered:true to use the player's registered Zoom points
-    //                   (plus any alwaysZoomable hubs),
+    //        storyReq:  optional minor story step within the required version,
+    //        toFlag:    node flag destinations must have,
+    //        registered:true to limit destinations to the player's registrations
+    //                   (plus alwaysZoomable hubs for the Zoomstone),
     //      }
     //
     // Examples this expresses: Zoomstone (registered points), Mega Zoomstone
@@ -171,16 +175,16 @@
     for (const rule of rules) {
       if (!abilities.has(rule.ability)) continue;
       if (rule.version && !versions.has(rule.version)) continue;
+      if (rule.storyReq != null && playerRank < nodeRequiredRank(rule, world)) continue;
 
       // Destinations.
       let destinations;
       if (rule.registered) {
-        destinations = [...zoomPoints].filter((id) => nodes.has(id));
-        for (const node of nodes.values()) {
-          if (node.alwaysZoomable && !destinations.includes(node.id)) {
-            destinations.push(node.id);
-          }
-        }
+        destinations = [...nodes.values()]
+          .filter((node) =>
+            (zoomPoints.has(node.id) && (!rule.toFlag || node[rule.toFlag])) ||
+            (rule.ability === 'zoom' && node.alwaysZoomable))
+          .map((node) => node.id);
       } else {
         destinations = [];
         for (const node of nodes.values()) {
@@ -203,6 +207,7 @@
             to: dest,
             type: rule.type,
             cost: rule.cost,
+            note_en: rule.note_en,
             virtual: true,
           });
         }
@@ -232,13 +237,9 @@
    * }}
    */
   function findPath(world, config, startId, goalId) {
-    if (startId === goalId) {
-      const n = world.nodes.find((x) => x.id === startId);
-      return n ? { cost: 0, nodes: [n], steps: [] } : null;
-    }
-
     const { adjacency, nodes } = buildGraph(world, config);
     if (!nodes.has(startId) || !nodes.has(goalId)) return null;
+    if (startId === goalId) return { cost: 0, nodes: [nodes.get(startId)], steps: [] };
     const abilities = asSet(config.abilities);
 
     const dist = new Map();
@@ -268,7 +269,6 @@
       }
     }
 
-    if (!prev.has(goalId) && startId !== goalId) return null;
     if (dist.get(goalId) === Infinity) return null;
 
     // Reconstruct.

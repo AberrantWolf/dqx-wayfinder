@@ -41,21 +41,30 @@ wiki. The glossary is expected to churn around new-version releases — use
 
 * `tools/ground-truth-report.md` — human-readable discrepancy report, grouped:
   * **A1/A2** map coverage (world nodes with no wiki zone / wiki zones with no node)
-  * **B1/B2** adjacency (world edges unsupported by the wiki / wiki adjacencies missing from world)
+  * **A4** location evidence from supplemental sources for places outside the
+    wiki map inputs
+  * **B1/B2** adjacency (unsupported walks / missing connections). The check
+    matches fields and named stops that share a map. It checks the actual travel
+    type for reviewed ferry and portal crossings. **B3** lists walks with a
+    missing map match and no supplemental source.
   * **C1/C2** English names (mismatches vs glossary / names absent from glossary)
   * **D1** version-hint flags (approximate)
+  * **E1/E2** story steps from map pages and reviewed walkthroughs, with a flag
+    when the graph allows access earlier than the cited step
 * `tools/ground-truth-report.json` — machine-readable scrape + diff (the raw
   ground truth: every scraped zone, the full adjacency map, and the diff).
 
 Each finding is a **lead to review by hand**, not an automatic edit — the tool
 never writes to `world.js`.
 
+The [adjacency audit](../research/world-map.md#adjacency-audit) records the
+decisions and sources for the 17 walking links, 54 candidate connections, and
+14 walks that previously lacked a map match.
+
 ### Known limitations
 
-* **Shared wiki pages.** The wiki sometimes puts two world.js nodes on one page
-  (e.g. `入り江の集落` + `ギルザッド地方` both = `o27`; `ザマ峠` + `ザマ烽火台`
-  both = `o32`). Only one canonical name survives per URL, so the other shows up
-  as "unmatched" in **A1** even though it exists — these are expected.
+* **Shared wiki pages.** `SHARED_MAP_PAGES` records reviewed cases such as
+  `入り江の集落` and `ギルザッド地方`. Additional shared pages can appear in A1.
 * **`wiki_version_hint` is a hint.** The wiki has no version field. The most
   useful signal it produces is a base-continent zone whose page URL is
   version-prefixed (`…_v3_…`), i.e. content *added to an old continent by an
